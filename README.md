@@ -18,7 +18,7 @@ pip install -r requirements.txt
 
 # 3. Add your API key
 cp .env.example .env
-# Then open .env and paste your key from https://www.assemblyai.com/app/account
+# Then open .env and paste your key from [https://www.assemblyai.com/dashboard/api-keys]
 
 # 4. Run it against any local audio file or public URL
 python transcribe.py path/to/your-call.wav
@@ -61,7 +61,7 @@ All settings live at the top of [`transcribe.py`](transcribe.py). Common tweaks:
 | Force a specific language | Add `language_code="es"` to the config |
 | Boost domain vocabulary (product names, etc.) | Add `keyterms_prompt=["..."]` to the config (Universal-3 Pro only, up to 1000 terms) |
 
-The full PII policy list is [documented here](https://www.assemblyai.com/docs/audio-intelligence/pii-redaction).
+The full PII policy list is [documented here](https://www.assemblyai.com/docs/guardrails/redact-pii-from-transcripts).
 
 ## Notes
 
