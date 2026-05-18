@@ -1,0 +1,4 @@
+# Extras for stream_mic.py only. Requires portaudio installed at the system level:
+#   macOS:  brew install portaudio
+#   Linux:  sudo apt install portaudio19-dev
+pyaudio>=0.2.13

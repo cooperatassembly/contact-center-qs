@@ -1,12 +1,13 @@
 # Contact Center STT Demo (AssemblyAI)
 
-A minimal repo for testing AssemblyAI on contact-center call recordings in a few clicks. Configured with:
+A minimal repo for testing AssemblyAI on contact-center call recordings in a few clicks. Two demos in one repo:
 
-- **Universal-3 Pro** — AssemblyAI's highest-accuracy English/Spanish/German/French/Portuguese/Italian model, with automatic fallback to **Universal-2** for any other language.
-- **Speaker diarization** — separates agent and caller turns.
-- **PII text redaction** — names, phone numbers, credit cards, SSNs, DOBs, and 40+ other policy categories replaced with entity labels (e.g. `[PERSON_NAME]`, `[CREDIT_CARD_NUMBER]`).
+- **Batch transcription** (`transcribe.py`) — Universal-3 Pro with Universal-2 fallback, speaker diarization, and PII text redaction across 40+ policy categories.
+- **Streaming transcription** (`stream_mic.py`, `stream_file.py`) — u3-rt-pro for voice-agent and agent-assist evaluations: live partials, punctuation-based turn detection, real-time pacing.
 
-## Quick start
+## Batch transcription
+
+### Quick start
 
 ```bash
 # 1. Clone and enter the repo
@@ -18,7 +19,7 @@ pip install -r requirements.txt
 
 # 3. Add your API key
 cp .env.example .env
-# Then open .env and paste your key from [https://www.assemblyai.com/dashboard/api-keys]
+# Then open .env and paste your key from https://www.assemblyai.com/app/account
 
 # 4. Run it against any local audio file or public URL
 python transcribe.py path/to/your-call.wav
@@ -31,7 +32,7 @@ You'll see:
 2. A speaker-labeled breakdown of each turn with timestamps.
 3. A `<input>.json` file written alongside the audio with the full API response (word-level timestamps, confidence scores, per-utterance speaker IDs, etc.).
 
-## Example output
+### Example output
 
 ```
 ============================================================
@@ -49,7 +50,7 @@ SPEAKER-LABELED UTTERANCES (14 turns)
 ...
 ```
 
-## Configuration
+### Configuration
 
 All settings live at the top of [`transcribe.py`](transcribe.py). Common tweaks:
 
@@ -61,7 +62,71 @@ All settings live at the top of [`transcribe.py`](transcribe.py). Common tweaks:
 | Force a specific language | Add `language_code="es"` to the config |
 | Boost domain vocabulary (product names, etc.) | Add `keyterms_prompt=["..."]` to the config (Universal-3 Pro only, up to 1000 terms) |
 
-The full PII policy list is [documented here](https://www.assemblyai.com/docs/guardrails/redact-pii-from-transcripts).
+The full PII policy list is [documented here](https://www.assemblyai.com/docs/audio-intelligence/pii-redaction).
+
+## Streaming (voice agent / agent assist)
+
+For real-time use cases — voice agents that need to respond mid-call, or agent-assist tools that surface info to a human rep as the caller speaks — use the streaming demos. Both scripts use **u3-rt-pro**, AssemblyAI's streaming Universal-3 Pro variant with punctuation-based turn detection and ~300ms median latency.
+
+### Option A — Microphone (live demo)
+
+Best for showing the model to a prospect in real time. Requires `portaudio` at the system level.
+
+```bash
+# macOS
+brew install portaudio
+
+# Debian / Ubuntu
+sudo apt install portaudio19-dev
+
+# Then install the extra Python dep
+pip install -r requirements-mic.txt
+
+# Run it
+python stream_mic.py
+```
+
+Speak into your mic. You'll see `[partial]` lines update live, and a `[FINAL]` line whenever the model detects end-of-turn (typically on `.`, `?`, or `!`). Ctrl+C to stop.
+
+### Option B — File replay (no system deps)
+
+Streams a pre-recorded WAV file at real-time pacing — useful for repeatable demos, regression checks, or environments where mic access isn't easy.
+
+```bash
+# Convert any source file to the required format first (one-time):
+ffmpeg -i your-call.mp3 -ar 16000 -ac 1 -c:a pcm_s16le call.wav
+
+python stream_file.py call.wav
+```
+
+Input must be **16 kHz mono 16-bit PCM WAV**. The script validates this on startup and prints an `ffmpeg` command if the format is wrong.
+
+### Example output (both scripts)
+
+```
+Session started: 7a9e8c4b-3f...
+
+[partial] thanks for calling acme
+[partial] thanks for calling acme support this is
+[FINAL]   Thanks for calling Acme Support, this is Jordan speaking.
+[partial] hi jordan im
+[FINAL]   Hi Jordan, I'm calling about a charge on my card.
+```
+
+### Customization
+
+Both streaming scripts hit `wss://streaming.assemblyai.com/v3/ws` with these query params:
+
+| Param | Value | Notes |
+|---|---|---|
+| `speech_model` | `u3-rt-pro` | Universal-3 Pro streaming. 6 languages: en, es, de, fr, pt, it. |
+| `sample_rate` | `16000` | Recommended balance of quality and bandwidth. |
+| `encoding` | `pcm_s16le` | Raw 16-bit little-endian PCM. |
+| `format_turns` | `true` | Punctuation, casing, and inverse text normalization (dates, phone numbers, etc.) in final turns. |
+
+To add streaming PII redaction, append `&redact_pii=true&redact_pii_policies=person_name,phone_number,email_address,credit_card_number,us_social_security_number&redact_pii_sub=entity_name` to the URL in `build_url()`. Note: streaming PII redaction applies to **final turns only** and automatically disables partials so unredacted text never reaches the client.
+
+For prompting or keyterms boosting, add a `prompt=...` or `keyterms_prompt=...` parameter (mutually exclusive — pick one). u3-rt-pro supports both.
 
 ## Notes
 
